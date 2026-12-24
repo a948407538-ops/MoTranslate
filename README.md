@@ -6,6 +6,8 @@
 
 （参考了 Snipaste 和 Immersive Translate）
 
+[English version below ↓](#english)
+
 ---
 
 ## 怎么用
@@ -55,11 +57,15 @@
 
 Releases 里有打包好的 `MoTranslate-Native-Windows-x64.zip`，解压直接运行 `MoTranslate.exe`。
 
+也可以直接下单个 `MoTranslate.exe`，不用解压。
+
 Windows 10/11 x64。不需要管理员权限。不需要装 Python、Qt、OCR。
 
 第一次跑要填 DeepSeek 的 API Key，右键托盘图标进设置。
 
 如果之前用过 Python 版本，原生版会尝试读它的加密配置，快捷键也能沿用。
+
+托盘万一起不来，会出现一个备用窗口，快捷键照常能用，托盘恢复后窗口自己关掉。诊断日志在 `%LOCALAPPDATA%\MoTranslate\native-tray.log`。
 
 ---
 
@@ -83,7 +89,7 @@ src/
 └── tests.cpp       离线自检
 ```
 
-自己编译需要 LLVM-MinGW x64，跑 `build.cmd` 就行。
+自己编译需要 LLVM-MinGW x64，跑 `build.cmd` 就行。也可以用 `CMakeLists.txt` 走标准 CMake 流程。
 
 ---
 
@@ -132,3 +138,145 @@ MoTranslate.exe --replay input.png response.txt preview.png
 API Key 用 Windows DPAPI 加密，绑当前账户。截图不自动存盘。没有开机启动，没有后台轮询，没有自动更新。
 
 内嵌的 nlohmann/json 是 MIT 协议。构建用的 LLVM-MinGW 协议文本在 `LLVM-LICENSE.TXT` 里。
+
+---
+---
+
+# English
+
+> **MoTranslate** — screen translation that puts the Chinese right next to the original.
+
+Couldn't find a screen translator I actually liked, so I built one with AI.
+
+Right now it only supports the DeepSeek open platform API. If people use it, I'll keep improving it.
+
+(Inspired by Snipaste and Immersive Translate.)
+
+---
+
+## How it works
+
+Select any area of your screen. The translation is drawn directly next to the original text — not in a separate window, but literally on top of the picture.
+
+Four hotkeys:
+
+| Hotkey | What it does |
+|---|---|
+| `Alt + F12` | Plain capture — copy and pin to screen, no network |
+| `Ctrl + Alt + F1` | Capture and translate — produces a bilingual pin |
+| `Ctrl + Alt + F2` | Selection overlay — Chinese only, click-through |
+| `Ctrl + Alt + F3` | Translate the whole monitor under the cursor, no selection needed |
+
+All hotkeys are configurable. Press either overlay hotkey again to clear it.
+
+Release the mouse to finish a selection; hold Shift if you need to fine-tune.
+
+---
+
+## Why not an existing tool
+
+I tried a few. Either the text was recognised first and then translated, which shredded English words into fragments; or the result opened in a separate page, which means switching back and forth while looking at a game screen.
+
+I took the "translation overlaid in place" idea from Immersive Translate, and the pinning and click-through overlay ideas from Snipaste.
+
+In the end I just wrote it.
+
+---
+
+## What took the longest
+
+**Formulas must not get redrawn.** At first the model treated math as text and returned it too, so the whole page was redrawn and became a mess. Now formulas are detected and skipped — the original stays untouched.
+
+**Positioning is computed locally.** The model only says "this line is roughly upper-left"; which exact pixels to use is decided on your machine. Finding text bands, avoiding icons, locating whitespace, and on white documents avoiding existing strokes. Many rounds on this.
+
+**Bilingual side by side, never replacing the original.** The Chinese is placed in nearby free space, and the original stays fully readable for comparison.
+
+**Size.** The first Python build was 286 MB — after Qt and the offline model, it was hard to call it a small tool. I cut the unused parts, then rewrote everything in C++. The result is 751 KB, a single exe, double-click to run.
+
+---
+
+## Download
+
+Grab `MoTranslate-Native-Windows-x64.zip` from Releases and run `MoTranslate.exe`.
+
+You can also download the standalone `MoTranslate.exe` — no unzip needed.
+
+Windows 10/11 x64. No administrator rights required. No Python, Qt, or OCR needed.
+
+On first run, enter your DeepSeek API key: right-click the tray icon → Settings.
+
+If you used the earlier Python build, the native version will try to read its encrypted config and reuse your hotkeys.
+
+If the tray icon fails to appear, a fallback window shows up — hotkeys still work, and the window closes itself once the tray recovers. Diagnostics go to `%LOCALAPPDATA%\MoTranslate\native-tray.log`.
+
+---
+
+## Implementation
+
+Pure C++20 and Win32, no third-party runtime.
+
+GDI for capture, WIC for image encoding, DirectWrite and Direct2D for text, WinHTTP for networking, Windows DPAPI for the API key. The model is `deepseek-flash` with thinking disabled, streamed in a single request.
+
+Large images are compressed first: anything over 180,000 pixels becomes JPEG (longest side 2048), smaller ones stay PNG.
+
+```
+src/
+├── main.cpp        tray, hotkeys, settings, job scheduling
+├── capture.cpp     screen capture, selection UI
+├── api.cpp         encoding, requests, streaming parser
+├── bands.hpp       grayscale projection, text bands
+├── layout.cpp      placement scoring, collision, drawing
+├── pin.cpp         pins and overlay layers
+├── storage.cpp     config, clipboard, PNG, encryption
+└── tests.cpp       offline self-test
+```
+
+Building requires LLVM-MinGW x64. Just run `build.cmd`, or use `CMakeLists.txt` for a standard CMake flow.
+
+---
+
+## Offline testing
+
+No network and no real key needed:
+
+```bat
+MoTranslate.exe --self-test
+MoTranslate.exe --replay input.png response.txt preview.png
+```
+
+The replay response is plain text, one segment per line:
+
+```
+left,top,right,bottom,side|translation
+```
+
+Coordinates run 0–1000; side is A/B/L/R.
+
+---
+
+## Known issues
+
+- The overlay is static — if the page scrolls, capture again
+- Placement is computed, so dense lists can occasionally land on the wrong row
+- Exclusive-fullscreen games may not be captured
+- Not code-signed, so Windows may show a SmartScreen prompt on first run
+
+---
+
+## Planned
+
+- More translation backends
+- Overlay that follows the screen
+- Further tuning of placement
+
+I'll keep going as long as people use it.
+
+---
+
+## Notes
+
+MoTranslate never switches to other translation services on its own, never executes instructions found in screenshots, and only sends the image to DeepSeek for translation.
+
+The API key is encrypted with Windows DPAPI, bound to the current account. Screenshots are never auto-saved. No startup entries, no background polling, no auto-update.
+
+Bundled nlohmann/json is under the MIT license. LLVM-MinGW's license text is in `LLVM-LICENSE.TXT`.
