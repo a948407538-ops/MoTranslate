@@ -1,5 +1,6 @@
 # 墨译 MoTranslate
-演示视频：https://www.bilibili.com/video/BV1KbS8zzEQ5/?vd_source=96d54a62225979f0ab7126f334b03f04#reply117842611603153
+演示视频：https://www.bilibili.com/video/BV1KbS8zzEQ5/
+
 没找到让人满意的屏幕翻译软件，就和 AI 一起写了一个。
 
 目前只接了 DeepSeek 开放平台的接口，如果有用的话会继续完善。
