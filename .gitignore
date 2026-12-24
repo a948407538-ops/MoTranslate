@@ -1,0 +1,30 @@
+# 构建产物与本地工具
+obj/
+bin/
+release/
+llvm-mingw-*/
+llvm.zip
+
+# 运行时产物
+logs/
+*.log
+
+# 本地测试数据
+verify/mock-user/
+verify/*.png
+verify/*.txt
+verify/*.exe
+verify/*.o
+
+# 凭据和用户配置（绝不提交）
+*.env
+native.json
+options.json
+vision.json
+*.pem
+*.key
+
+# 系统文件
+Thumbs.db
+Desktop.ini
+.DS_Store
